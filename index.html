@@ -1,30 +1,22 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="en"><head><script src="assets/js/theme.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EduTask</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 <link href="assets/css/style.css" rel="stylesheet"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0f4c5c"></head><body>
-<main class="auth-wrap px-3">
+<div id="splash" role="status"><div id="splash-logo"></div><p>Loading EduTask...</p></div>
+<section id="onb" class="d-none" aria-label="Introduction"><div class="onb-track" id="onb-track"></div>
+<div class="onb-bar"><button id="onb-skip" class="btn btn-link text-secondary">Skip</button><div class="dots" id="onb-dots" aria-hidden="true"></div><button id="onb-next" class="btn btn-edu px-4">Next</button></div></section>
+<main id="auth" class="auth-wrap px-3 d-none">
 <h1 class="brand h2 mb-1">EduTask</h1><p class="text-secondary">Lectures, assignments and deadlines in one place.</p>
-<div class="panel">
-<ul class="nav nav-tabs mb-3"><li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#login">Log in</button></li>
+<div class="panel"><div id="msg" class="alert d-none" role="alert"></div>
+<div id="v-main"><ul class="nav nav-tabs mb-3"><li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#login">Log in</button></li>
 <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#signup">Create student account</button></li></ul>
-<div id="msg" class="alert d-none" role="alert"></div>
-<div class="tab-content">
-<div class="tab-pane fade show active" id="login">
-<label class="form-label">Email</label><input id="l-email" type="email" class="form-control mb-2" autocomplete="email">
-<label class="form-label">Password</label><input id="l-pass" type="password" class="form-control mb-3" autocomplete="current-password">
-<button id="btn-login" class="btn btn-edu w-100">Log in</button></div>
-<div class="tab-pane fade" id="signup">
-<label class="form-label">Full name</label><input id="s-name" class="form-control mb-2">
-<label class="form-label">Matric number</label><input id="s-matric" class="form-control mb-2">
-<div class="row g-2 mb-2"><div class="col-8"><label class="form-label">Department</label><select id="s-dept" class="form-select"></select></div>
-<div class="col-4"><label class="form-label">Level</label><select id="s-level" class="form-select"><option>100</option><option>200</option><option>300</option><option>400</option></select></div></div>
-<label class="form-label">Email</label><input id="s-email" type="email" class="form-control mb-2">
-<label class="form-label">Password (6+ characters)</label><input id="s-pass" type="password" class="form-control mb-3" autocomplete="new-password">
-<button id="btn-signup" class="btn btn-edu w-100">Create account</button></div>
-</div></div></main>
+<div class="tab-content"><div class="tab-pane fade show active" id="login"></div><div class="tab-pane fade" id="signup"></div></div></div>
+<div id="v-forgot" class="d-none"></div><div id="v-reset" class="d-none"></div></div>
+</main>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="assets/js/config.js"></script>
+<script src="assets/js/forms.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const say = (t, ok) => { const m = $("msg"); m.className = "alert " + (ok ? "alert-success" : "alert-danger"); m.textContent = t; };
@@ -33,19 +25,55 @@ async function route() {
   const { data: p } = await db.from("profiles").select("role").eq("id", session.user.id).single();
   location.href = HOME[p?.role || "student"];
 }
+$("login").innerHTML = fld("l-email", "Email", "email", "email") + pwd("l-pass", "Password", "current-password") + '<button type="button" id="go-forgot" class="btn btn-link p-0 mb-3">Forgot password?</button><button id="btn-login" class="btn btn-edu w-100">Log in</button>';
+$("signup").innerHTML = fld("s-name", "Full name", "text", "name") + fld("s-matric", "Matric number") + `<div class="row g-2"><div class="col-8"><div class="fld mb-2"><label class="form-label" for="s-dept">Department</label><select id="s-dept" class="form-select"></select><div class="invalid-feedback"></div></div></div>
+<div class="col-4"><label class="form-label" for="s-level">Level</label><select id="s-level" class="form-select"><option>100</option><option>200</option><option>300</option><option>400</option></select></div></div>`
+  + fld("s-email", "Email", "email", "email") + pwd("s-pass", "Password", "new-password") + '<div class="form-text mb-2">At least 8 characters, with a letter and a number.</div>' + pwd("s-pass2", "Confirm password", "new-password") + '<button id="btn-signup" class="btn btn-edu w-100 mt-2">Create account</button>';
+$("v-forgot").innerHTML = '<h2 class="h5">Reset your password</h2><p class="text-secondary small">Enter your account email and we will send you a reset link.</p>' + fld("f-email", "Email", "email", "email") + '<button id="btn-forgot" class="btn btn-edu w-100 mb-2">Send reset link</button><button type="button" class="btn btn-link p-0" data-view="v-main">Back to log in</button>';
+$("v-reset").innerHTML = '<h2 class="h5">Choose a new password</h2>' + pwd("r-pass", "New password", "new-password") + '<div class="form-text mb-2">At least 8 characters, with a letter and a number.</div>' + pwd("r-pass2", "Confirm new password", "new-password") + '<button id="btn-reset" class="btn btn-edu w-100">Update password</button>';
+const view = v => { ["v-main", "v-forgot", "v-reset"].forEach(x => $(x).classList.toggle("d-none", x !== v)); $("msg").className = "alert d-none"; };
+document.addEventListener("click", e => { const v = e.target.closest("[data-view]"); if (v) view(v.dataset.view); });
+$("go-forgot").onclick = () => { $("f-email").value = $("l-email").value; view("v-forgot"); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const slides = [
+  [logoSVG(), "Welcome to EduTask", "Your assignments, organised in one place."],
+  [icon('<rect x="3" y="4" width="18" height="4" rx="1.5"/><rect x="3" y="10" width="18" height="4" rx="1.5"/><rect x="3" y="16" width="18" height="4" rx="1.5"/>'), "Stay Organised", "Manage your academic tasks more efficiently."],
+  [icon('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>'), "Never Miss a Deadline", "Keep track of assignments and due dates."]];
+let step = 0;
+function showAuth() { $("onb").classList.add("d-none"); $("auth").classList.remove("d-none"); localStorage.setItem("edutask_onboarded", "1"); }
+function paint() {
+  $("onb-track").style.transform = `translateX(-${step * 100}%)`;
+  $("onb-dots").innerHTML = slides.map((_, i) => `<i class="${i === step ? "on" : ""}"></i>`).join("");
+  $("onb-next").textContent = step === 2 ? "Get Started" : "Next"; $("onb-skip").style.visibility = step === 2 ? "hidden" : "visible";
+}
+$("onb-track").innerHTML = slides.map(s => `<div class="onb-slide"><div class="onb-ico">${s[0]}</div><h2 class="h3 brand">${s[1]}</h2><p class="text-secondary">${s[2]}</p></div>`).join("");
+$("onb-next").onclick = () => step === 2 ? showAuth() : (step++, paint());
+$("onb-skip").onclick = showAuth;
+$("splash-logo").innerHTML = logoSVG();
 (async () => {
+  const t0 = Date.now();
+  const { data: { session } } = await db.auth.getSession();
   const { data } = await db.from("departments").select("id,name").order("name");
   $("s-dept").innerHTML = (data || []).map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join("");
-  route();
+  await sleep(Math.max(0, 2200 - (Date.now() - t0)));
+  if (RECOVERY) { showAuth(); view(session ? "v-reset" : "v-main"); if (!session) say("This reset link has expired or was already used. Request a new one."); $("splash").classList.add("hide"); return; }
+  if (session) return route();
+  paint(); localStorage.getItem("edutask_onboarded") ? showAuth() : $("onb").classList.remove("d-none");
+  $("splash").classList.add("hide"); setTimeout(() => $("splash").remove(), 600);
 })();
-$("btn-login").onclick = async () => {
-  const { error } = await db.auth.signInWithPassword({ email: $("l-email").value.trim(), password: $("l-pass").value });
-  error ? say(error.message) : route();
-};
-$("btn-signup").onclick = async () => {
+$("btn-login").onclick = e => { const a = emailOk("l-email"), b = need("l-pass", "Enter your password."); if (!(a && b)) return;
+  busy(e.target, async () => { const { error } = await db.auth.signInWithPassword({ email: $("l-email").value.trim(), password: $("l-pass").value }); error ? say(nice(error)) : route(); }); };
+$("btn-signup").onclick = e => {
+  const r = [need("s-name", "Enter your full name."), need("s-matric", "Enter your matric number."), ok("s-dept", $("s-dept").value ? "" : "Choose your department."), emailOk("s-email"), passOk("s-pass"), sameOk("s-pass", "s-pass2")];
+  if (r.includes(false)) return;
   const f = { full_name: $("s-name").value.trim(), matric_no: $("s-matric").value.trim().toUpperCase(), department_id: $("s-dept").value, level: $("s-level").value };
-  if (!f.full_name || !f.matric_no) return say("Enter your full name and matric number.");
-  const { error } = await db.auth.signUp({ email: $("s-email").value.trim(), password: $("s-pass").value, options: { data: f } });
-  error ? say(error.message) : route();
-};
+  busy(e.target, async () => { const { data, error } = await db.auth.signUp({ email: $("s-email").value.trim(), password: $("s-pass").value, options: { data: f } });
+    if (error) return say(nice(error)); data.session ? route() : say("Account created. Check your email to confirm it, then log in.", true); }); };
+$("btn-forgot").onclick = e => { if (!emailOk("f-email")) return;
+  busy(e.target, async () => { const { error } = await db.auth.resetPasswordForEmail($("f-email").value.trim(), { redirectTo: location.origin + location.pathname });
+    error ? say(nice(error)) : say("If an account exists for that email, a reset link is on its way. Check your inbox and spam folder.", true); }); };
+$("btn-reset").onclick = e => { if (![passOk("r-pass"), sameOk("r-pass", "r-pass2")].every(Boolean)) return;
+  busy(e.target, async () => { const { error } = await db.auth.updateUser({ password: $("r-pass").value }); if (error) return say(nice(error));
+    history.replaceState(null, "", location.pathname); say("Password updated. Taking you to your dashboard...", true); setTimeout(route, 1400); }); };
 </script></body></html>
