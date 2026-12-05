@@ -1,0 +1,13 @@
+:root{--ink:#1b2428;--teal:#0f4c5c;--amber:#e09f3e;--mist:#f2f5f6;--line:#d6dee1}
+body{background:var(--mist);color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif}
+.brand{font-weight:700;letter-spacing:-.02em;color:var(--teal)}
+.navbar{background:#fff;border-bottom:1px solid var(--line)}
+.btn-edu{background:var(--teal);color:#fff;border:0}.btn-edu:hover{background:#0b3a47;color:#fff}
+.btn-outline-edu{border:1px solid var(--teal);color:var(--teal)}.btn-outline-edu:hover{background:var(--teal);color:#fff}
+.panel{background:#fff;border:1px solid var(--line);border-radius:6px;padding:1.25rem}
+.auth-wrap{max-width:440px;margin:6vh auto}
+.nav-tabs .nav-link{color:var(--ink)}.nav-tabs .nav-link.active{border-bottom:3px solid var(--amber);font-weight:600}
+.course-row,.asg-row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.7rem 0;border-bottom:1px solid var(--line)}
+.course-row:last-child,.asg-row:last-child{border:0}
+.due{font-size:.85rem;color:#5b6a70}.due.late{color:#b3261e;font-weight:600}
+:focus-visible{outline:3px solid var(--amber);outline-offset:2px}

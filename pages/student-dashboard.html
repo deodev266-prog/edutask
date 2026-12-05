@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EduTask · Student</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="../assets/css/style.css" rel="stylesheet"><link rel="manifest" href="../manifest.webmanifest"><meta name="theme-color" content="#0f4c5c"></head><body>
+<nav class="navbar px-3"><span class="brand fs-5">EduTask</span><div><span id="who" class="me-3 text-secondary"></span><button id="out" class="btn btn-sm btn-outline-edu">Log out</button></div></nav>
+<main class="container py-4"><div id="msg" class="alert d-none"></div><div class="row g-4">
+<section class="col-lg-5"><div class="panel"><h2 class="h5">Course registration</h2><p class="text-secondary small mb-2" id="term"></p><div id="courses"></div><button id="reg" class="btn btn-edu w-100 mt-3 d-none">Submit registration</button></div></section>
+<section class="col-lg-7"><div class="panel"><h2 class="h5">Assignments</h2><div id="asgs"><p class="text-secondary mb-0">Register a course to see its assignments.</p></div></div></section>
+</div></main>
+<div class="modal fade" id="subm" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+<div class="modal-header"><h3 class="modal-title h5" id="s-title"></h3><button class="btn-close" data-bs-dismiss="modal"></button></div>
+<div class="modal-body"><p id="s-ins" class="small text-secondary"></p><textarea id="s-text" rows="8" class="form-control" placeholder="Type your answer"></textarea><label class="form-label mt-3">Attach a picture or document (JPG, PNG, PDF, DOC, DOCX, up to 10 MB)</label><input id="s-file" type="file" accept="image/jpeg,image/png,image/webp,.pdf,.doc,.docx" class="form-control"><div id="s-draft" class="form-text"></div></div>
+<div class="modal-footer"><button id="s-send" class="btn btn-edu">Submit assignment</button></div></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="../assets/js/config.js"></script>
+<script src="../assets/js/drafts.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let me, uid, regs = new Set(), subs = {}, asgs = {}, current, modal;
+const say = (t, ok) => { const m = $("msg"); m.className = "alert " + (ok ? "alert-success" : "alert-danger"); m.textContent = t; };
+async function init() {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return (location.href = "../index.html");
+  uid = session.user.id;
+  const { data: p } = await db.from("profiles").select("*").eq("id", uid).single();
+  if (p.role !== "student") return (location.href = "../" + HOME[p.role]);
+  me = p; $("who").textContent = `${p.full_name} · ${p.matric_no} · ${p.level} Level`;
+  modal = new bootstrap.Modal($("subm")); await load();
+}
+async function load() {
+  const [{ data: courses }, { data: r }, { data: s }] = await Promise.all([
+    db.from("courses").select("*").eq("department_id", me.department_id).eq("level", me.level).order("code"),
+    db.from("student_courses").select("course_id").eq("student_id", uid),
+    db.from("submissions").select("id,assignment_id,grades(score,feedback)").eq("student_id", uid)]);
+  regs = new Set((r || []).map(x => x.course_id)); subs = Object.fromEntries((s || []).map(x => [x.assignment_id, x]));
+  const locked = me.courses_locked, list = (courses || []).filter(c => !locked || regs.has(c.id));
+  $("term").textContent = !courses?.length ? "No courses are open for your level yet." : locked ? "Your registration is submitted and locked." : "Tick your courses, then submit. You can only do this once.";
+  $("courses").innerHTML = list.map(c => `<label class="course-row"><span>${esc(c.code)}${c.title ? " · " + esc(c.title) : ""}</span>
+    ${locked ? '<span class="badge text-bg-success">Registered</span>' : `<input type="checkbox" class="form-check-input pick" value="${c.id}">`}</label>`).join("");
+  $("reg").classList.toggle("d-none", locked || !list.length);
+  const { data: a } = regs.size ? await db.from("assignments").select("*, courses(code)").in("course_id", [...regs]).order("deadline") : { data: [] };
+  asgs = Object.fromEntries((a || []).map(x => [x.id, x]));
+  if (a?.length) $("asgs").innerHTML = a.map(x => { const late = new Date(x.deadline) < new Date(), got = subs[x.id], g = Array.isArray(got?.grades) ? got.grades[0] : got?.grades;
+    return `<div class="asg-row"><div><strong>${esc(x.title)}</strong> <span class="text-secondary">${esc(x.courses.code)}</span>
+    <div class="due ${late && !got ? "late" : ""}">${got ? "Submitted" + (g ? ` · Score ${g.score}/${x.max_marks}` : " · Awaiting grade") : late ? "Closed " : "Due "}${new Date(x.deadline).toLocaleString()}</div>${g?.feedback ? `<div class="due">Feedback: ${esc(g.feedback)}</div>` : ""}</div>
+    ${late || g ? "" : `<button class="btn btn-sm ${got ? "btn-outline-edu" : "btn-edu"}" onclick="openSub('${x.id}')">${got ? "Replace" : "Submit"}</button>`}</div>`; }).join("");
+  else $("asgs").innerHTML = '<p class="text-secondary mb-0">No assignments yet for your registered courses.</p>';
+}
+$("reg").onclick = async () => {
+  const ids = [...document.querySelectorAll(".pick:checked")].map(x => x.value);
+  if (!ids.length) return say("Tick at least one course.");
+  if (!confirm(`Submit ${ids.length} course(s)? You cannot change this later.`)) return;
+  const { error } = await db.rpc("register_courses", { course_ids: ids });
+  if (error) return say(error.message);
+  me.courses_locked = true; say("Registration submitted.", true); load();
+};
+let tm;
+function openSub(id) { current = asgs[id]; $("s-title").textContent = (subs[id] ? "Replace: " : "") + current.title; $("s-ins").textContent = (subs[id] ? "Your new upload replaces your previous submission. You can do this until the deadline. " : "") + (current.instructions || ""); $("s-file").value = ""; $("s-text").value = ""; $("s-draft").textContent = "";
+  Drafts.get(id).then(t => { if (t) { $("s-text").value = t; $("s-draft").textContent = "Draft restored."; } }); modal.show(); }
+$("s-text").oninput = () => { clearTimeout(tm); tm = setTimeout(() => Drafts.set(current.id, $("s-text").value).then(() => $("s-draft").textContent = "Draft saved on this device."), 400); };
+$("s-send").onclick = async () => {
+  const text = $("s-text").value.trim(), file = $("s-file").files[0];
+  if (!text && !file) return $("s-draft").textContent = "Type an answer or attach a file.";
+  if (!navigator.onLine) return $("s-draft").textContent = "You are offline. Your draft is saved. Submit when you are back online.";
+  if (file && file.size > 10 * 1024 * 1024) return $("s-draft").textContent = "That file is over 10 MB.";
+  const kinds = current.accepted_formats || ["image", "docx", "typed"]; let path = null, kind = "typed";
+  if (file) { kind = file.type.startsWith("image/") ? "image" : "docx";
+    if (!kinds.includes(kind)) return $("s-draft").textContent = "This assignment does not accept that file type.";
+    path = `${uid}/${current.id}/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
+    const { error: e1 } = await db.storage.from("submissions").upload(path, file); if (e1) return $("s-draft").textContent = "Upload failed: " + e1.message; }
+  else if (!kinds.includes("typed")) return $("s-draft").textContent = "This assignment needs an attached file.";
+  const body = { kind, file_paths: path ? [path] : null, typed_text: text || null }, prev = subs[current.id];
+  const { error } = prev ? await db.from("submissions").update(body).eq("id", prev.id) : await db.from("submissions").insert({ assignment_id: current.id, ...body });
+  modal.hide(); if (error) return say("Not submitted: " + error.message);
+  await Drafts.del(current.id); say(prev ? "Submission replaced." : "Assignment submitted.", true); load();
+};
+$("out").onclick = async () => { await db.auth.signOut(); location.href = "../index.html"; };
+init();
+</script></body></html>

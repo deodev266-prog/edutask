@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EduTask</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="assets/css/style.css" rel="stylesheet"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0f4c5c"></head><body>
+<main class="auth-wrap px-3">
+<h1 class="brand h2 mb-1">EduTask</h1><p class="text-secondary">Lectures, assignments and deadlines in one place.</p>
+<div class="panel">
+<ul class="nav nav-tabs mb-3"><li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#login">Log in</button></li>
+<li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#signup">Create student account</button></li></ul>
+<div id="msg" class="alert d-none" role="alert"></div>
+<div class="tab-content">
+<div class="tab-pane fade show active" id="login">
+<label class="form-label">Email</label><input id="l-email" type="email" class="form-control mb-2" autocomplete="email">
+<label class="form-label">Password</label><input id="l-pass" type="password" class="form-control mb-3" autocomplete="current-password">
+<button id="btn-login" class="btn btn-edu w-100">Log in</button></div>
+<div class="tab-pane fade" id="signup">
+<label class="form-label">Full name</label><input id="s-name" class="form-control mb-2">
+<label class="form-label">Matric number</label><input id="s-matric" class="form-control mb-2">
+<div class="row g-2 mb-2"><div class="col-8"><label class="form-label">Department</label><select id="s-dept" class="form-select"></select></div>
+<div class="col-4"><label class="form-label">Level</label><select id="s-level" class="form-select"><option>100</option><option>200</option><option>300</option><option>400</option></select></div></div>
+<label class="form-label">Email</label><input id="s-email" type="email" class="form-control mb-2">
+<label class="form-label">Password (6+ characters)</label><input id="s-pass" type="password" class="form-control mb-3" autocomplete="new-password">
+<button id="btn-signup" class="btn btn-edu w-100">Create account</button></div>
+</div></div></main>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="assets/js/config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const say = (t, ok) => { const m = $("msg"); m.className = "alert " + (ok ? "alert-success" : "alert-danger"); m.textContent = t; };
+async function route() {
+  const { data: { session } } = await db.auth.getSession(); if (!session) return;
+  const { data: p } = await db.from("profiles").select("role").eq("id", session.user.id).single();
+  location.href = HOME[p?.role || "student"];
+}
+(async () => {
+  const { data } = await db.from("departments").select("id,name").order("name");
+  $("s-dept").innerHTML = (data || []).map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join("");
+  route();
+})();
+$("btn-login").onclick = async () => {
+  const { error } = await db.auth.signInWithPassword({ email: $("l-email").value.trim(), password: $("l-pass").value });
+  error ? say(error.message) : route();
+};
+$("btn-signup").onclick = async () => {
+  const f = { full_name: $("s-name").value.trim(), matric_no: $("s-matric").value.trim().toUpperCase(), department_id: $("s-dept").value, level: $("s-level").value };
+  if (!f.full_name || !f.matric_no) return say("Enter your full name and matric number.");
+  const { error } = await db.auth.signUp({ email: $("s-email").value.trim(), password: $("s-pass").value, options: { data: f } });
+  error ? say(error.message) : route();
+};
+</script></body></html>
