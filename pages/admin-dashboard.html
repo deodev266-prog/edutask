@@ -1,11 +1,11 @@
 <!doctype html><html lang="en"><head><script src="../assets/js/theme.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EduTask · Admin</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-<link href="../assets/css/style.css" rel="stylesheet"><link rel="manifest" href="../manifest.webmanifest"><meta name="theme-color" content="#0f4c5c"></head><body>
+<link href="https://cdn.jsdelivr.net/npm/glightbox@3.3.0/dist/css/glightbox.min.css" rel="stylesheet"><link href="../assets/css/style.css" rel="stylesheet"><link rel="manifest" href="../manifest.webmanifest"><meta name="theme-color" content="#0f4c5c"></head><body>
 <header id="shell"></header>
 <main class="container py-4"><div id="msg" class="alert d-none"></div>
 <ul class="nav nav-tabs mb-3"><li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#t-courses">Courses</button></li>
-<li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-users">Users</button></li></ul>
+<li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-asg">Assignments</button></li><li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-users">Users</button></li><li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-lec">Lecturers</button></li><li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-roster">Student list</button></li></ul>
 <div class="tab-content">
 <div class="tab-pane fade show active" id="t-courses"><div class="row g-4">
 <section class="col-lg-4"><div class="panel mb-3"><h2 class="h6">Add department</h2><div class="d-flex gap-2"><input id="d-name" class="form-control" placeholder="e.g. Nursing Science"><button id="d-add" class="btn btn-edu">Add</button></div></div>
@@ -17,14 +17,29 @@
 <button id="c-add" class="btn btn-edu w-100">Add course</button></div></section>
 <section class="col-lg-8"><div class="panel"><h2 class="h5">Courses</h2><div id="c-list"></div></div></section></div></div>
 <div class="tab-pane fade" id="t-users"><div class="panel"><div class="d-flex justify-content-between mb-2"><h2 class="h5 mb-0">Users</h2><input id="u-q" class="form-control" style="max-width:240px" placeholder="Search name or matric"></div><div id="u-list"></div></div></div>
+<div class="tab-pane fade" id="t-asg"><div class="panel" id="am"></div></div>
+<div class="tab-pane fade" id="t-lec"><div class="panel"><h2 class="h5">Course lecturers</h2><p class="text-secondary small">Lecturers can only create and grade assignments for the courses assigned to them here.</p>
+<p id="lc-empty" class="text-secondary d-none">No lecturers yet. Change a user's role to Lecturer in the Users tab first.</p>
+<div id="lc-body"><label class="form-label" for="lc-pick">Lecturer</label><select id="lc-pick" class="form-select mb-3"></select><div id="lc-courses"></div></div></div></div>
+<div class="tab-pane fade" id="t-roster">
+<div class="panel mb-3"><h2 class="h5">Student verification</h2><p class="text-secondary small">When switched on, only students on the approved list below can create an account, and their department and level come from the list. Switch it on after importing the list.</p>
+<div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="ro-on"><label class="form-check-label" for="ro-on">Require approved matric numbers at sign-up</label></div><div id="ro-stats" class="small text-secondary mt-2"></div></div>
+<div class="panel mb-3"><h3 class="h6">Import students</h3><p class="small text-secondary">One student per line: matric number, full name, department, level (commas or tabs). Entries not yet registered are updated; students who already registered are left alone.</p>
+<label class="visually-hidden" for="ro-text">Student list</label><textarea id="ro-text" rows="6" class="form-control mb-2" placeholder="U2026/001, Ada Obi, Computer Science, 100"></textarea>
+<div class="d-flex flex-wrap gap-2 align-items-center"><button id="ro-import" class="btn btn-edu">Import</button><label class="visually-hidden" for="ro-file">Choose a CSV file</label><input id="ro-file" type="file" accept=".csv,.txt,text/csv,text/plain" class="form-control w-auto"></div><div id="ro-result" class="mt-2 small" role="status"></div></div>
+<div class="panel"><div class="d-flex justify-content-between mb-2"><h3 class="h6 mb-0">Approved list</h3><input id="ro-q" class="form-control" style="max-width:220px" placeholder="Search matric or name" aria-label="Search the approved list"></div><div id="ro-list"></div></div></div>
 </div></main>
+<div class="modal fade" id="mm" tabindex="-1" aria-labelledby="mm-t"><div class="modal-dialog"><div class="modal-content"><div class="modal-header"><h3 class="modal-title h5" id="mm-t">Edit matric number</h3><button class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+<div class="modal-body"><p class="small text-secondary">Changing the matric number for <strong id="mm-name"></strong>. It must be unique.</p><label class="form-label" for="mm-val">Matric number</label><input id="mm-val" class="form-control" maxlength="40" autocomplete="off"><div id="mm-err" class="text-danger small mt-1" role="alert"></div></div>
+<div class="modal-footer"><button id="mm-save" class="btn btn-edu">Save</button></div></div></div></div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="../assets/js/config.js"></script>
-<script src="../assets/js/shell.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/glightbox@3.3.0/dist/js/glightbox.min.js"></script>
+<script src="../assets/js/config.js"></script><script src="../assets/js/forms.js"></script>
+<script src="../assets/js/shell.js"></script><script src="../assets/js/assignments.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-let me, depts = [], users = [];
+let me, depts = [], users = [], allCourses = [];
 const say = (t, ok) => { const m = $("msg"); m.className = "alert " + (ok ? "alert-success" : "alert-danger"); m.textContent = t; };
 const done = (error, text) => error ? say(error.message) : say(text, true);
 const skel = n => Array(n).fill('<div class="course-row"><span class="skel" style="width:55%"></span><span class="skel" style="width:18%"></span></div>').join("");
@@ -34,14 +49,14 @@ async function init() {
   if (!session) return (location.href = "../index.html");
   const { data: p } = await db.from("profiles").select("*").eq("id", session.user.id).single();
   if (p.role !== "admin") return (location.href = "../" + HOME[p.role]);
-  me = p; Shell.mount(p); load();
+  me = p; Shell.mount(p); Assignments.mount($("am"), { profile: p, say }); load(); loadRoster();
 }
 async function load() {
   const [{ data: d }, { data: c }, { data: u }] = await Promise.all([
     db.from("departments").select("*").order("name"),
     db.from("courses").select("*, departments(name)").order("level").order("code"),
     db.from("profiles").select("*, departments(name)").order("full_name")]);
-  depts = d || []; users = u || [];
+  depts = d || []; users = u || []; allCourses = c || []; renderLecturers();
   $("c-dept").innerHTML = depts.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("");
   $("c-list").innerHTML = (c || []).map(x => `<div class="course-row"><div>${esc(x.code)} ${x.title ? "· " + esc(x.title) : ""}
     <div class="due">${esc(x.departments?.name)} · ${x.level} Level · ${x.semester === 1 ? "First" : "Second"} semester · ${esc(x.session)}</div></div>
@@ -50,11 +65,59 @@ async function load() {
 }
 function showUsers() {
   const q = $("u-q").value.toLowerCase();
-  $("u-list").innerHTML = users.filter(x => `${x.full_name} ${x.matric_no}`.toLowerCase().includes(q)).map(x => `<div class="course-row"><div>${esc(x.full_name)}
-    <div class="due">${esc(x.matric_no)} · ${esc(x.departments?.name || "No department")} · ${x.level || "-"} Level</div></div>
-    <select class="form-select w-auto" ${x.id === me.id ? "disabled" : ""} onchange="setRole('${x.id}', this.value)">
-    ${["student", "lecturer", "admin"].map(r => `<option ${x.role === r ? "selected" : ""}>${r}</option>`).join("")}</select></div>`).join("") || '<p class="text-secondary">No users found.</p>';
+  $("u-list").innerHTML = users.filter(x => `${x.full_name} ${x.matric_no}`.toLowerCase().includes(q)).map(x => `<div class="course-row flex-wrap"><div>${esc(x.full_name)}
+    <div class="due">${esc(x.matric_no)} · ${esc(x.departments?.name || "No department")} · ${x.level || "-"} Level${x.role === "student" ? (x.courses_locked ? " · Registration submitted" : " · Registration open") : ""}</div></div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+    <button class="btn btn-sm btn-outline-secondary" onclick="editMatric('${x.id}')" aria-label="Edit matric number of ${esc(x.full_name)}">Edit matric</button>
+    ${x.role === "student" && x.courses_locked ? `<button class="btn btn-sm btn-outline-secondary" onclick="unlockReg('${x.id}')" aria-label="Unlock registration for ${esc(x.full_name)}">Unlock registration</button>` : ""}
+    <select class="form-select form-select-sm w-auto" aria-label="Role of ${esc(x.full_name)}" ${x.id === me.id ? "disabled" : ""} onchange="setRole('${x.id}', this.value)">
+    ${["student", "lecturer", "admin"].map(r => `<option ${x.role === r ? "selected" : ""}>${r}</option>`).join("")}</select></div></div>`).join("") || '<p class="text-secondary">No users found.</p>';
 }
+async function renderLecturers() {
+  const L = users.filter(x => x.role === "lecturer"), cur = $("lc-pick").value;
+  $("lc-pick").innerHTML = L.map(x => `<option value="${x.id}">${esc(x.full_name)} · ${esc(x.matric_no || "")}</option>`).join(""); if (L.some(x => x.id === cur)) $("lc-pick").value = cur;
+  $("lc-empty").classList.toggle("d-none", !!L.length); $("lc-body").classList.toggle("d-none", !L.length); if (L.length) showLecCourses();
+}
+async function showLecCourses() {
+  const { data } = await db.from("course_lecturers").select("course_id").eq("lecturer_id", $("lc-pick").value), mine = new Set((data || []).map(x => x.course_id));
+  $("lc-courses").innerHTML = allCourses.map(c => `<label class="course-row"><span>${esc(c.code)} <span class="text-secondary small">${c.level} Level · ${esc(c.departments?.name)}</span></span><input type="checkbox" class="form-check-input" data-c="${c.id}" ${mine.has(c.id) ? "checked" : ""} aria-label="Assign ${esc(c.code)}"></label>`).join("");
+}
+$("lc-pick").onchange = showLecCourses;
+$("lc-courses").onchange = async e => { const cb = e.target.closest("[data-c]"); if (!cb) return; const lecturer_id = $("lc-pick").value, course_id = cb.dataset.c;
+  const { error } = cb.checked ? await db.from("course_lecturers").insert({ lecturer_id, course_id }) : await db.from("course_lecturers").delete().eq("lecturer_id", lecturer_id).eq("course_id", course_id);
+  if (error) { cb.checked = !cb.checked; say(nice(error)); } else say(cb.checked ? "Course assigned." : "Course removed.", true); };
+let roster = [], roOn = false;
+async function loadRoster() {
+  const [{ data: rows, error }, { data: st }] = await Promise.all([db.from("student_roster").select("matric_no,full_name,level,claimed_by,departments(name)").order("matric_no").limit(2000), db.from("app_settings").select("require_roster").single()]);
+  if (error) { $("ro-list").innerHTML = '<p class="text-danger mb-0">Could not load the student list.</p>'; return; }
+  roster = rows || []; roOn = st?.require_roster === true; $("ro-on").checked = roOn;
+  const claimed = roster.filter(x => x.claimed_by).length;
+  $("ro-stats").textContent = `${roster.length} on the list · ${claimed} registered · ${roster.length - claimed} not yet registered`; showRoster();
+}
+function showRoster() {
+  const q = $("ro-q").value.toLowerCase();
+  $("ro-list").innerHTML = roster.filter(x => `${x.matric_no} ${x.full_name || ""}`.toLowerCase().includes(q)).slice(0, 200).map(x => `<div class="course-row"><div>${esc(x.matric_no)} ${x.full_name ? "· " + esc(x.full_name) : ""}
+    <div class="due">${esc(x.departments?.name)} · ${x.level} Level</div></div><div class="d-flex align-items-center gap-2"><span class="badge text-bg-${x.claimed_by ? "success" : "secondary"}">${x.claimed_by ? "Registered" : "Not registered"}</span>
+    ${x.claimed_by ? "" : `<button class="btn btn-sm btn-outline-danger" onclick="delRoster('${esc(x.matric_no)}')" aria-label="Remove ${esc(x.matric_no)} from the list">Remove</button>`}</div></div>`).join("") || '<p class="text-secondary mb-0">No students on the list yet. Import a list above.</p>';
+}
+$("ro-q").oninput = showRoster;
+$("ro-on").onchange = async e => { const flag = e.target.checked; const { error } = await db.rpc("admin_set_roster_required", { flag });
+  if (error) { e.target.checked = !flag; return say(error.message); } roOn = flag; say(flag ? "Sign-up now requires an approved matric number." : "Sign-up no longer requires an approved matric number.", true); };
+const splitLine = l => l.split(/\t|,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(c => c.trim().replace(/^"|"$/g, "").trim());
+$("ro-file").onchange = e => { const f = e.target.files[0]; if (!f) return; if (f.size > 2 * 1048576) return say("That file is too large. Import up to 5,000 students at a time."); const r = new FileReader(); r.onload = () => { $("ro-text").value = r.result; }; r.readAsText(f); };
+$("ro-import").onclick = async e => {
+  const lines = $("ro-text").value.split(/\r?\n/).map(l => l.trim()).filter(Boolean), out = $("ro-result");
+  if (lines.length && /matric/i.test(splitLine(lines[0])[0] || "")) lines.shift();
+  if (!lines.length) { out.className = "mt-2 small text-danger"; return (out.textContent = "Paste at least one student, or choose a file."); }
+  if (lines.length > 5000) { out.className = "mt-2 small text-danger"; return (out.textContent = "Import up to 5,000 students at a time."); }
+  const rows = lines.map(l => { const c = splitLine(l); return { matric_no: c[0], full_name: c[1], department: c[2], level: c[3] }; });
+  e.target.disabled = true; const { data, error } = await db.rpc("admin_import_roster", { rows }); e.target.disabled = false;
+  if (error) { out.className = "mt-2 small text-danger"; return (out.textContent = error.message); }
+  out.className = "mt-2 small " + (data.errors.length ? "text-danger" : "text-success");
+  out.innerHTML = `Added ${data.added}, updated ${data.updated}, left alone (already registered) ${data.skipped_already_registered}.` + (data.errors.length ? "<br>Problems: " + data.errors.map(x => `row ${x.row}: ${esc(x.error)}`).join("; ") : "");
+  loadRoster(); };
+async function delRoster(m) { if (!confirm(`Remove ${m} from the approved list?`)) return; const { data, error } = await db.from("student_roster").delete().eq("matric_no", m).is("claimed_by", null).select("matric_no");
+  if (error) return say(error.message); if (!data?.length) return say("That entry could not be removed."); say("Removed from the list.", true); loadRoster(); }
 $("u-q").oninput = showUsers;
 $("d-add").onclick = async () => { const n = $("d-name").value.trim(); if (!n) return; const { error } = await db.from("departments").insert({ name: n }); done(error, "Department added."); $("d-name").value = ""; load(); };
 $("c-add").onclick = async () => {
@@ -63,6 +126,14 @@ $("c-add").onclick = async () => {
   const { error } = await db.from("courses").insert(row); done(error, "Course added."); $("c-code").value = $("c-title").value = ""; load();
 };
 async function delCourse(id, code) { if (!confirm(`Delete ${code}? Its assignments and submissions are deleted too.`)) return; const { error } = await db.from("courses").delete().eq("id", id); done(error, "Course deleted."); load(); }
-async function setRole(id, role) { const { error } = await db.from("profiles").update({ role }).eq("id", id); done(error, "Role updated."); load(); }
+async function setRole(id, role) { const { error } = await db.rpc("admin_set_role", { target: id, new_role: role }); done(error, "Role updated."); load(); }
+let mmTarget = null;
+function editMatric(id) { const u = users.find(x => x.id === id); mmTarget = id; $("mm-name").textContent = u.full_name; $("mm-val").value = u.matric_no || ""; $("mm-err").textContent = ""; bootstrap.Modal.getOrCreateInstance($("mm")).show(); }
+$("mm-save").onclick = async e => { const v = $("mm-val").value.trim(); if (!v) return ($("mm-err").textContent = "Enter a matric number.");
+  e.target.disabled = true; const { error } = await db.rpc("admin_set_matric", { target: mmTarget, new_matric: v }); e.target.disabled = false;
+  if (error) return ($("mm-err").textContent = error.message); bootstrap.Modal.getOrCreateInstance($("mm")).hide(); say("Matric number updated.", true); load(); };
+async function unlockReg(id) { const u = users.find(x => x.id === id);
+  if (!confirm(`Unlock course registration for ${u.full_name}? They can add courses; courses already registered are kept.`)) return;
+  const { error } = await db.rpc("admin_unlock_registration", { target: id }); done(error, "Registration unlocked."); load(); }
 init();
 </script></body></html>

@@ -26,7 +26,7 @@ async function route() {
   location.href = HOME[p?.role || "student"];
 }
 $("login").innerHTML = fld("l-email", "Email", "email", "email") + pwd("l-pass", "Password", "current-password") + '<button type="button" id="go-forgot" class="btn btn-link p-0 mb-3">Forgot password?</button><button id="btn-login" class="btn btn-edu w-100">Log in</button>';
-$("signup").innerHTML = fld("s-name", "Full name", "text", "name") + fld("s-matric", "Matric number") + `<div class="row g-2"><div class="col-8"><div class="fld mb-2"><label class="form-label" for="s-dept">Department</label><select id="s-dept" class="form-select"></select><div class="invalid-feedback"></div></div></div>
+$("signup").innerHTML = fld("s-name", "Full name", "text", "name") + fld("s-matric", "Matric number") + '<div id="s-roster-note" class="form-text mb-2 d-none">Use the matric number on the university\'s approved student list. Your department and level are set from that list.</div>' + `<div id="s-placement" class="row g-2"><div class="col-8"><div class="fld mb-2"><label class="form-label" for="s-dept">Department</label><select id="s-dept" class="form-select"></select><div class="invalid-feedback"></div></div></div>
 <div class="col-4"><label class="form-label" for="s-level">Level</label><select id="s-level" class="form-select"><option>100</option><option>200</option><option>300</option><option>400</option></select></div></div>`
   + fld("s-email", "Email", "email", "email") + pwd("s-pass", "Password", "new-password") + '<div class="form-text mb-2">At least 8 characters, with a letter and a number.</div>' + pwd("s-pass2", "Confirm password", "new-password") + '<button id="btn-signup" class="btn btn-edu w-100 mt-2">Create account</button>';
 $("v-forgot").innerHTML = '<h2 class="h5">Reset your password</h2><p class="text-secondary small">Enter your account email and we will send you a reset link.</p>' + fld("f-email", "Email", "email", "email") + '<button id="btn-forgot" class="btn btn-edu w-100 mb-2">Send reset link</button><button type="button" class="btn btn-link p-0" data-view="v-main">Back to log in</button>';
@@ -34,6 +34,7 @@ $("v-reset").innerHTML = '<h2 class="h5">Choose a new password</h2>' + pwd("r-pa
 const view = v => { ["v-main", "v-forgot", "v-reset"].forEach(x => $(x).classList.toggle("d-none", x !== v)); $("msg").className = "alert d-none"; };
 document.addEventListener("click", e => { const v = e.target.closest("[data-view]"); if (v) view(v.dataset.view); });
 $("go-forgot").onclick = () => { $("f-email").value = $("l-email").value; view("v-forgot"); };
+let rosterOn = false;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const slides = [
@@ -56,6 +57,8 @@ $("splash-logo").innerHTML = logoSVG();
   const { data: { session } } = await db.auth.getSession();
   const { data } = await db.from("departments").select("id,name").order("name");
   $("s-dept").innerHTML = (data || []).map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join("");
+  try { const { data: req } = await db.rpc("roster_required"); rosterOn = req === true; } catch { rosterOn = false; }
+  $("s-placement").classList.toggle("d-none", rosterOn); $("s-roster-note").classList.toggle("d-none", !rosterOn);
   await sleep(Math.max(0, 2200 - (Date.now() - t0)));
   if (RECOVERY) { showAuth(); view(session ? "v-reset" : "v-main"); if (!session) say("This reset link has expired or was already used. Request a new one."); $("splash").classList.add("hide"); return; }
   if (session) return route();
@@ -65,10 +68,13 @@ $("splash-logo").innerHTML = logoSVG();
 $("btn-login").onclick = e => { const a = emailOk("l-email"), b = need("l-pass", "Enter your password."); if (!(a && b)) return;
   busy(e.target, async () => { const { error } = await db.auth.signInWithPassword({ email: $("l-email").value.trim(), password: $("l-pass").value }); error ? say(nice(error)) : route(); }); };
 $("btn-signup").onclick = e => {
-  const r = [need("s-name", "Enter your full name."), need("s-matric", "Enter your matric number."), ok("s-dept", $("s-dept").value ? "" : "Choose your department."), emailOk("s-email"), passOk("s-pass"), sameOk("s-pass", "s-pass2")];
+  const r = [need("s-name", "Enter your full name."), need("s-matric", "Enter your matric number."), rosterOn || ok("s-dept", $("s-dept").value ? "" : "Choose your department."), emailOk("s-email"), passOk("s-pass"), sameOk("s-pass", "s-pass2")];
   if (r.includes(false)) return;
   const f = { full_name: $("s-name").value.trim(), matric_no: $("s-matric").value.trim().toUpperCase(), department_id: $("s-dept").value, level: $("s-level").value };
-  busy(e.target, async () => { const { data, error } = await db.auth.signUp({ email: $("s-email").value.trim(), password: $("s-pass").value, options: { data: f } });
+  busy(e.target, async () => {
+    const { data: avail, error: ae } = await db.rpc("matric_available", { m: f.matric_no });
+    if (!ae && avail === false) return ok("s-matric", rosterOn ? "This matric number is not on the approved student list, or is already registered. Check it, or contact your department administrator." : "This matric number is already registered. Try logging in, or contact your administrator.");
+    const { data, error } = await db.auth.signUp({ email: $("s-email").value.trim(), password: $("s-pass").value, options: { data: f } });
     if (error) return say(nice(error)); data.session ? route() : say("Account created. Check your email to confirm it, then log in.", true); }); };
 $("btn-forgot").onclick = e => { if (!emailOk("f-email")) return;
   busy(e.target, async () => { const { error } = await db.auth.resetPasswordForEmail($("f-email").value.trim(), { redirectTo: location.origin + location.pathname });

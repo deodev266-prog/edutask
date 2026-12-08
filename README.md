@@ -35,3 +35,28 @@ Backend: Supabase project xcfgxsfsbcgumlkezyhw (schema already in place; migrati
 - Trigger functions and `register_courses` are no longer callable by anonymous users.
 - Required in the Supabase dashboard (cannot be set from code): Authentication > URL Configuration > Site URL = your live address, Redirect URLs include it (add `https://YOUR-DOMAIN/**`). Also consider enabling leaked-password protection (Authentication > Providers > Email, Pro plan).
 - PWA icons are generated from the EduTask logo (any + maskable).
+
+## Assignment management (builds on migrations 006-008)
+Migrations 006-008 are already applied to the Supabase project (assignment status, `course_lecturers`, `assignment_files`, role-based RLS, the `assignment_overview` and `assignment_submission_status` views, and the private `assignment-files` bucket).
+- assets/js/assignments.js is the single assignment manager used by both the lecturer dashboard and the admin dashboard's Assignments tab. Permissions come from RLS, not from the page.
+- Create as draft, then Publish (students are notified only when it is published). Edit, attach files (PDF/Office/images, 10 MB), choose accepted submission types, set marks and deadline. Delete: lecturers only when there are no submissions; admins always.
+- Submissions view: per-student status (pending, submitted, graded, missed), typed answers, pictures (GLightbox) and documents, score and feedback (score cannot exceed the maximum marks).
+- Admin > Lecturers: assign courses to lecturers. A lecturer only sees and manages assignments for assigned courses. To make a lecturer: Users tab, set role to Lecturer, then assign courses.
+- Students see published assignments for their registered courses only, with attachment downloads and the accepted submission types; the submit form shows only the allowed inputs.
+
+## Security audit
+See SECURITY_AUDIT.md. Proposed (not applied) fixes are in supabase/proposed/009_security_hardening_PROPOSED.sql.
+
+## Security hardening progress
+See supabase/proposed/HARDENING_PLAN.md. Applied so far: Fix 1 (course registration and visibility), Fix 2 (notifications), Fix 3 (submission file paths), Fix 4 (profile identity lock and admin functions); SQL in supabase/applied/. Backup schema `backup_20261206_pre_hardening` exists in the database until deleted.
+
+### Admin account changes (Fix 4)
+Roles, matric numbers and registration unlocks are done from the admin Users tab. They call the database functions `admin_set_role`, `admin_set_matric` and `admin_unlock_registration`; direct table updates of those fields are refused for everyone. A student whose registration is unlocked keeps existing courses and can add more.
+
+## Going live checklist
+1. Supabase > Authentication > Providers > Email: turn ON "Confirm email" (the sign-up page already says "check your email" when confirmation is required) and turn ON leaked-password protection (Pro plan).
+2. Supabase > Authentication > URL Configuration: Site URL = your live address; add `https://YOUR-DOMAIN/**` to Redirect URLs.
+3. Sign in as admin > Student list: import the approved students (matric number, full name, department, level), then switch on "Require approved matric numbers at sign-up".
+4. Admin > Users: set lecturers' roles, then Admin > Lecturers: assign their courses.
+5. When you are satisfied, delete the pre-hardening backup (it holds personal data): `drop schema backup_20261206_pre_hardening cascade;`
+6. New database functions now need an explicit `grant execute ... to authenticated` (default permissions were tightened).

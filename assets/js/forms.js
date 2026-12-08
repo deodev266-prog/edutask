@@ -11,7 +11,7 @@ const passOk = id => { const v = _id(id).value; return ok(id, v.length < 8 ? "Us
 const sameOk = (a, b) => ok(b, _id(a).value === _id(b).value ? "" : "Passwords do not match.");
 const nice = e => { const m = (e?.message || "").toLowerCase();
   return m.includes("invalid login") ? "Email or password is incorrect." : m.includes("already registered") ? "An account with this email already exists. Try logging in."
-  : m.includes("database error") ? "Could not create the account. This matric number may already be registered." : m.includes("rate limit") || m.includes("seconds") ? "Too many attempts. Please wait a moment and try again."
+  : m.includes("database error") ? "Could not create the account. Check your matric number, or contact your department administrator." : m.includes("rate limit") || m.includes("seconds") ? "Too many attempts. Please wait a moment and try again."
   : m.includes("fetch") || m.includes("network") ? "No internet connection. Check your network and try again." : m.includes("same password") ? "Choose a password different from your current one." : (e?.message || "Something went wrong. Please try again."); };
 async function busy(btn, fn) { const t = btn.textContent; btn.disabled = true; btn.textContent = "Please wait..."; try { await fn(); } finally { btn.disabled = false; btn.textContent = t; } }
 document.addEventListener("click", e => { const eye = e.target.closest("[data-eye]"); if (!eye) return; const i = _id(eye.dataset.eye), show = i.type === "password";

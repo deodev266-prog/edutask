@@ -38,15 +38,19 @@ async function load() {
     db.from("submissions").select("id,assignment_id,grades(score,feedback)").eq("student_id", uid)]);
   regs = new Set((r || []).map(x => x.course_id)); subs = Object.fromEntries((s || []).map(x => [x.assignment_id, x]));
   const locked = me.courses_locked, list = (courses || []).filter(c => !locked || regs.has(c.id));
-  $("term").textContent = !courses?.length ? "No courses are open for your level yet." : locked ? "Your registration is submitted and locked." : "Tick your courses, then submit. You can only do this once.";
+  $("term").textContent = !courses?.length ? "No courses are open for your level yet." : locked ? "Your registration is submitted and locked." : (regs.size ? "Registration was reopened by an administrator. Courses you already registered stay registered; tick any you still need, then submit." : "Tick your courses, then submit. You can only do this once.");
   $("courses").innerHTML = list.map(c => `<label class="course-row"><span>${esc(c.code)}${c.title ? " · " + esc(c.title) : ""}</span>
-    ${locked ? '<span class="badge text-bg-success">Registered</span>' : `<input type="checkbox" class="form-check-input pick" value="${c.id}">`}</label>`).join("");
+    ${locked ? '<span class="badge text-bg-success">Registered</span>' : regs.has(c.id) ? `<span class="d-flex align-items-center gap-2"><span class="badge text-bg-success">Registered</span><input type="checkbox" class="form-check-input pick" value="${c.id}" checked disabled aria-label="Already registered"></span>` : `<input type="checkbox" class="form-check-input pick" value="${c.id}">`}</label>`).join("");
   $("reg").classList.toggle("d-none", locked || !list.length);
   const { data: a } = regs.size ? await db.from("assignments").select("*, courses(code)").in("course_id", [...regs]).order("deadline") : { data: [] };
   asgs = Object.fromEntries((a || []).map(x => [x.id, x]));
+  const { data: fl } = a?.length ? await db.from("assignment_files").select("assignment_id,file_name,file_path").in("assignment_id", a.map(x => x.id)) : { data: [] };
+  const urls = {}; if (fl?.length) ((await db.storage.from("assignment-files").createSignedUrls(fl.map(f => f.file_path), 3600)).data || []).forEach(u => urls[u.path] = u.signedUrl);
+  const LBL = { image: "picture", docx: "document", typed: "typed answer" };
+  const extra = x => `<div class="due">You can submit: ${x.accepted_formats.map(f => LBL[f]).join(", ")}</div>` + (fl || []).filter(f => f.assignment_id === x.id && urls[f.file_path]).map(f => `<a class="d-block small" href="${urls[f.file_path]}" target="_blank" rel="noopener">Download: ${esc(f.file_name)}</a>`).join("");
   if (a?.length) $("asgs").innerHTML = a.map(x => { const late = new Date(x.deadline) < new Date(), got = subs[x.id], g = Array.isArray(got?.grades) ? got.grades[0] : got?.grades;
     return `<div class="asg-row"><div><strong>${esc(x.title)}</strong> <span class="text-secondary">${esc(x.courses.code)}</span>
-    <div class="due ${late && !got ? "late" : ""}">${got ? "Submitted" + (g ? ` · Score ${g.score}/${x.max_marks}` : " · Awaiting grade") : late ? "Closed " : "Due "}${new Date(x.deadline).toLocaleString()}</div>${g?.feedback ? `<div class="due">Feedback: ${esc(g.feedback)}</div>` : ""}</div>
+    <div class="due ${late && !got ? "late" : ""}">${got ? "Submitted" + (g ? ` · Score ${g.score}/${x.max_marks}` : " · Awaiting grade") : late ? "Closed " : "Due "}${new Date(x.deadline).toLocaleString()}</div>${g?.feedback ? `<div class="due">Feedback: ${esc(g.feedback)}</div>` : ""}${extra(x)}</div>
     ${late || g ? "" : `<button class="btn btn-sm ${got ? "btn-outline-edu" : "btn-edu"}" onclick="openSub('${x.id}')">${got ? "Replace" : "Submit"}</button>`}</div>`; }).join("");
   else $("asgs").innerHTML = '<p class="text-secondary mb-0">No assignments yet for your registered courses.</p>';
 }
@@ -60,6 +64,9 @@ $("reg").onclick = async () => {
 };
 let tm;
 function openSub(id) { current = asgs[id]; $("s-title").textContent = (subs[id] ? "Replace: " : "") + current.title; $("s-ins").textContent = (subs[id] ? "Your new upload replaces your previous submission. You can do this until the deadline. " : "") + (current.instructions || ""); $("s-file").value = ""; $("s-text").value = ""; $("s-draft").textContent = "";
+  const k = current.accepted_formats || [], fileOk = k.includes("image") || k.includes("docx");
+  $("s-text").classList.toggle("d-none", !k.includes("typed")); $("s-file").classList.toggle("d-none", !fileOk); $("s-file").previousElementSibling.classList.toggle("d-none", !fileOk);
+  $("s-file").accept = [k.includes("image") && "image/jpeg,image/png,image/webp", k.includes("docx") && ".pdf,.doc,.docx"].filter(Boolean).join(",");
   Drafts.get(id).then(t => { if (t) { $("s-text").value = t; $("s-draft").textContent = "Draft restored."; } }); modal.show(); }
 $("s-text").oninput = () => { clearTimeout(tm); tm = setTimeout(() => Drafts.set(current.id, $("s-text").value).then(() => $("s-draft").textContent = "Draft saved on this device."), 400); };
 $("s-send").onclick = async () => {
@@ -70,7 +77,7 @@ $("s-send").onclick = async () => {
   const kinds = current.accepted_formats || ["image", "docx", "typed"]; let path = null, kind = "typed";
   if (file) { kind = file.type.startsWith("image/") ? "image" : "docx";
     if (!kinds.includes(kind)) return $("s-draft").textContent = "This assignment does not accept that file type.";
-    path = `${uid}/${current.id}/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
+    path = `${uid}/${current.id}/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_").replace(/\.{2,}/g, ".")}`;
     const { error: e1 } = await db.storage.from("submissions").upload(path, file); if (e1) return $("s-draft").textContent = "Upload failed: " + e1.message; }
   else if (!kinds.includes("typed")) return $("s-draft").textContent = "This assignment needs an attached file.";
   const body = { kind, file_paths: path ? [path] : null, typed_text: text || null }, prev = subs[current.id];
